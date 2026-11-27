@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6f62">
+<meta name="description" content="上海停车情报站：免费停车、商场积分抵扣、充电免停、节假日与工作日活动的用户共建地图。">
+<title>上海停车情报站 · 免费/积分/充电/活动</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'">
+<style>
+:root{
+  --bg:#f3f5f7; --card:#fff; --ink:#101828; --sub:#667085; --line:#e8ecf1;
+  --brand:#0e8f7e; --brand-d:#0b6f62; --brand-l:#e6f6f2;
+  --gold:#f5a524; --green:#12a150; --purple:#7a5af8; --blue:#2f80ed; --red:#e05252;
+  --shadow:0 6px 24px rgba(16,24,40,.07);
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;background:#dfe4e8;color:var(--ink);font-size:14px;line-height:1.5}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;border:0;background:none;cursor:pointer;color:inherit}
+input,textarea,select{font-family:inherit;font-size:14px;color:inherit;outline:none}
+::selection{background:#bdebe2}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.shell{max-width:820px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:var(--bg);box-shadow:0 0 60px rgba(0,0,0,.18);position:relative;overflow:hidden}
+
+/* ---------- header ---------- */
+.hero{position:relative;background:radial-gradient(130% 140% at 8% -10%,#149c8b 0%,#0c7161 52%,#084f47 100%);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 30px;overflow:hidden;flex:none}
+.hero::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 88%)}
+.hero-dot{position:absolute;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,102,.35),transparent 68%);right:-60px;top:-80px;filter:blur(2px)}
+.hero-top{position:relative;z-index:1;display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);display:grid;place-items:center;flex:none}
+.logo span{font-weight:800;font-size:18px;letter-spacing:-.5px}
+.hero-title{flex:1;min-width:0}
+.hero-title h1{margin:0;font-size:19px;letter-spacing:.3px;font-weight:800}
+.hero-title p{margin:2px 0 0;font-size:11.5px;color:rgba(255,255,255,.66);letter-spacing:.4px}
+.hero-btn{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:11.5px;padding:7px 10px;border-radius:10px;white-space:nowrap}
+.hero-btn:active{background:rgba(255,255,255,.2)}
+.hero-stats{position:relative;z-index:1;display:flex;gap:18px;margin-top:16px;padding-left:2px}
+.hero-stats b{font-size:18px;font-weight:800;letter-spacing:-.3px}
+.hero-stats i{font-style:normal;font-size:11px;color:rgba(255,255,255,.62);margin-left:4px}
+
+/* ---------- search ---------- */
+.search-card{position:relative;z-index:3;margin:-20px 12px 0;background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:10px;flex:none}
+.search-row{display:flex;gap:8px;align-items:center}
+.search-box{flex:1;display:flex;align-items:center;gap:8px;background:#f4f6f8;border:1px solid transparent;border-radius:12px;padding:0 10px;height:42px;transition:.2s}
+.search-box:focus-within{background:#fff;border-color:#a8ddd3;box-shadow:0 0 0 3px rgba(14,143,126,.1)}
+.search-box .ico{color:#98a2b3}
+.search-box input{flex:1;min-width:0;border:0;background:transparent;height:100%;font-size:14px}
+.search-box input::placeholder{color:#98a2b3}
+.clear-btn{display:none;width:20px;height:20px;border-radius:50%;background:#d5dbe2;color:#fff;font-size:12px;line-height:20px;text-align:center}
+.clear-btn.show{display:block}
+.near-btn{display:flex;align-items:center;gap:5px;height:42px;padding:0 12px;border-radius:12px;background:var(--brand-l);color:var(--brand-d);font-size:12.5px;font-weight:700;white-space:nowrap}
+.near-btn:active{background:#d3f1ea}
+
+.chips{display:flex;gap:7px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:6px 11px;border-radius:9px;background:#f4f6f8;color:#5b6472;font-size:12px;border:1px solid transparent;white-space:nowrap}
+.chip.active{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+.chip .num{opacity:.55;font-size:10.5px;margin-left:3px}
+.filter-row{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
+.filter-label{font-size:11px;color:#98a2b3;flex:none}
+
+/* ---------- tabs / summary ---------- */
+.tabs{display:flex;gap:6px;padding:12px 14px 6px;flex:none;align-items:center}
+.tab{flex:none;display:flex;align-items:center;gap:5px;padding:7px 13px;border-radius:10px;font-size:13px;color:#5b6472;font-weight:600;background:#eaeef2}
+.tab.active{background:#fff;color:var(--brand-d);box-shadow:0 2px 8px rgba(16,24,40,.08)}
+.summary{margin-left:auto;font-size:11px;color:#98a2b3;text-align:right;line-height:1.35;max-width:46%}
+.summary b{color:#475467;font-weight:700}
+.near-banner{display:none;align-items:center;gap:8px;margin:0 14px 4px;padding:8px 10px;background:#fffbe9;border:1px solid #ffe6a8;border-radius:10px;font-size:11.5px;color:#8a6216;flex:none}
+.near-banner.show{display:flex}
+.near-banner b{font-weight:700}
+.near-banner button{margin-left:auto;color:#a16207;font-size:11px;border-bottom:1px dashed #d3a33a;padding:0 0 1px}
+
+/* ---------- content / map ---------- */
+.content{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.view{display:none;flex-direction:column;flex:1;min-height:0}
+.content.mode-map #viewMap,.content.mode-split #viewMap{display:flex}
+.content.mode-list #viewList,.content.mode-split #viewList{display:flex}
+.content.mode-split #viewMap{flex:0 0 38%;min-height:190px}
+.content.mode-split #viewList{flex:1;min-height:0}
+.content.mode-split .map-wrap{min-height:0;margin-bottom:6px}
+.content.mode-split .list-wrap{padding-top:0}
+.map-wrap{position:relative;flex:1;min-height:300px;margin:4px 12px 12px;border-radius:18px;overflow:hidden;background:#e9eef0;box-shadow:inset 0 0 0 1px rgba(16,24,40,.06)}
+#map{position:absolute;inset:0;z-index:1}
+.map-note{position:absolute;left:10px;top:10px;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-radius:10px;padding:6px 9px;font-size:11px;color:#475467;box-shadow:0 2px 10px rgba(16,24,40,.1);max-width:calc(100% - 76px)}
+.map-note b{color:var(--brand-d)}
+.map-controls{position:absolute;right:10px;bottom:28px;z-index:5;display:flex;flex-direction:column;gap:8px}
+.mbtn{width:36px;height:36px;border-radius:11px;background:#fff;box-shadow:0 3px 12px rgba(16,24,40,.16);display:grid;place-items:center;color:#344054;font-size:17px;font-weight:700}
+.mbtn:active{background:#f2f5f7}
+.mbtn.locate{color:var(--brand-d)}
+.legend{position:absolute;left:10px;bottom:10px;z-index:5;display:flex;gap:5px;flex-wrap:wrap;background:rgba(255,255,255,.9);padding:4px 6px;border-radius:8px;box-shadow:0 2px 8px rgba(16,24,40,.08)}
+.lg{display:flex;align-items:center;gap:3px;font-size:10px;color:#475467}
+.lg i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.map-fallback{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;background:linear-gradient(160deg,#eef3f4,#e4ecee);z-index:6}
+.map-fallback.show{display:flex}
+.map-fallback h3{margin:0;font-size:14px}
+.map-fallback p{margin:0;font-size:11.5px;color:#667085;max-width:260px}
+.map-fallback button{margin-top:4px;background:var(--brand);color:#fff;padding:8px 14px;border-radius:9px;font-size:12px;font-weight:600}
+
+/* ---------- list ---------- */
+.list-wrap{flex:1;overflow-y:auto;padding:2px 12px calc(20px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.lot-card{background:#fff;border-radius:16px;padding:13px;margin-bottom:10px;border:1px solid #edf0f4;box-shadow:0 2px 10px rgba(16,24,40,.045);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.lot-card:active{transform:scale(.985);box-shadow:0 1px 6px rgba(16,24,40,.07)}
+.lot-head{display:flex;gap:8px;align-items:flex-start}
+.lot-name{font-size:15.5px;font-weight:750;letter-spacing:-.1px;line-height:1.35;flex:1;min-width:0}
+.badge{display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:5px;flex:none;transform:translateY(-1px)}
+.badge.ok{background:#e9f8f1;color:#0b7a50}
+.badge.warn{background:#fff5e5;color:#a16207}
+.badge.mer{background:#eef0ff;color:#4f46e5}
+.lot-sub{margin-top:3px;font-size:11.5px;color:#98a2b3;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.lot-sub .dot{width:2px;height:2px;border-radius:50%;background:#c8cfd8}
+.lot-price{margin-top:9px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.lot-price b{font-size:15px;color:#0f172a;font-weight:750}
+.lot-price span{font-size:11px;color:#98a2b3}
+.hl{margin-top:8px;background:linear-gradient(90deg,#ecfbf3,#f7fffb);border-left:3px solid #23b57f;border-radius:0 8px 8px 0;padding:6px 9px;font-size:11.5px;color:#116b45;line-height:1.45}
+.hl b{color:#0a7a4b}
+.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+.tag{font-size:10.5px;padding:2px 7px;border-radius:5px;background:#f3f5f7;color:#5b6472}
+.tag.free{background:#e9f8f1;color:#0b7a50}
+.tag.points{background:#fff5e5;color:#a16207}
+.tag.charging{background:#f0edff;color:#5b46d6}
+.tag.night{background:#eaf1ff;color:#2557c7}
+.tag.holiday{background:#fdeeee;color:#b03a3a}
+.tag.pr{background:#e8f4ff;color:#1668b5}
+.lot-foot{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px dashed #edf0f4}
+.rate{display:flex;align-items:center;gap:4px;font-size:12px;color:#475467}
+.rate b{color:#101828;font-weight:750}
+.stars{color:#dfe3e8;letter-spacing:1px;font-size:12px}
+.stars em{font-style:normal;color:var(--gold)}
+.rate em{font-style:normal;color:#98a2b3;font-size:11px}
+.distance{margin-left:auto;color:var(--brand-d);font-size:11.5px;font-weight:650;display:flex;align-items:center;gap:3px}
+.no-rate{margin-left:auto;font-size:11px;color:#98a2b3}
+.empty{padding:48px 24px;text-align:center;color:#98a2b3}
+.empty .ico{width:40px;height:40px;color:#c8cfd8;margin-bottom:8px}
+.empty h3{margin:0 0 4px;font-size:14px;color:#475467}
+.empty p{margin:0;font-size:11.5px}
+
+/* ---------- sheet ---------- */
+.sheet-wrap{position:fixed;inset:0;z-index:70;display:none}
+.sheet-wrap.open{display:block}
+.backdrop{position:absolute;inset:0;background:rgba(16,24,40,.48);animation:fade .22s ease}
+.sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(820px,100%);max-height:92dvh;background:#fff;border-radius:22px 22px 0 0;display:flex;flex-direction:column;animation:up .3s cubic-bezier(.22,.9,.25,1);box-shadow:0 -10px 40px rgba(16,24,40,.22)}
+@keyframes up{from{transform:translate(-50%,100%)}to{transform:translate(-50%,0)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet-head{flex:none;display:flex;align-items:center;gap:10px;padding:13px 18px 10px;border-bottom:1px solid #f0f2f5}
+.sheet-head h2{margin:0;font-size:15px;font-weight:750;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-close{width:30px;height:30px;border-radius:50%;background:#f4f6f8;display:grid;place-items:center;color:#667085}
+.sheet-body{overflow-y:auto;padding:16px 18px calc(22px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.detail-title{font-size:18px;font-weight:800;line-height:1.35;letter-spacing:-.2px}
+.detail-sub{margin-top:4px;font-size:11.5px;color:#98a2b3;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.detail-metrics{display:flex;gap:0;margin:13px 0 2px;background:#f7f9fa;border:1px solid #eef1f4;border-radius:12px;overflow:hidden}
+.metric{flex:1;padding:9px 8px;text-align:center;border-right:1px solid #eef1f4}
+.metric:last-child{border-right:0}
+.metric b{display:block;font-size:14px;font-weight:750}
+.metric span{font-size:10px;color:#98a2b3}
+.sec{margin-top:16px}
+.sec-h{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:750;color:#101828;margin-bottom:8px}
+.sec-h i{width:3px;height:13px;border-radius:2px;background:var(--brand);display:inline-block}
+.sec-h span{margin-left:auto;font-size:10px;color:#98a2b3;font-weight:400}
+.price-box{background:linear-gradient(135deg,#f7fbfa,#f2f8f6);border:1px solid #e2f1ec;border-radius:12px;padding:12px}
+.price-box .big{display:flex;align-items:baseline;gap:6px;font-weight:800;font-size:22px;color:var(--brand-d);letter-spacing:-.5px}
+.price-box .big small{font-size:12px;font-weight:500;color:#5b6472;letter-spacing:0}
+.price-box ul{margin:8px 0 0;padding:0;list-style:none}
+.price-box li, .info-list li{position:relative;padding-left:14px;font-size:12px;color:#475467;line-height:1.65;margin-top:2px}
+.price-box li::before,.info-list li::before{content:"";position:absolute;left:2px;top:8px;width:4px;height:4px;border-radius:50%;background:#b6c2ce}
+.info-list{margin:0;padding:0;list-style:none}
+.promo{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed #eef1f4}
+.promo:last-child{border-bottom:0;padding-bottom:0}
+.promo-when{flex:none;font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;background:#eef7f5;color:var(--brand-d);margin-top:1px;min-width:44px;text-align:center}
+.promo-when.weekend{background:#eaf1ff;color:#2557c7}
+.promo-when.holiday{background:#fdeeee;color:#b03a3a}
+.promo-when.night{background:#eef0ff;color:#4f46e5}
+.promo-text{font-size:12px;color:#475467;line-height:1.55;flex:1}
+.detail-actions{display:flex;gap:8px;margin-top:14px}
+.detail-actions button{flex:1;padding:10px;border-radius:11px;font-size:12.5px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:5px}
+.act-primary{background:var(--brand);color:#fff}
+.act-ghost{background:#f4f6f8;color:#344054;border:1px solid #e8ecf1}
+.nav-row{display:flex;gap:7px;margin-top:10px}
+.nav-row a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:11px;background:#f7f9fa;border:1px solid #eef1f4;font-size:10.5px;color:#475467;font-weight:600;text-decoration:none}
+.nav-row a:active{background:#eef7f5;border-color:#c8e8e0}
+.nav-row .nav-ico{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
+.nav-row a[data-mapapp="amap"] .nav-ico{background:#1677ff}
+.nav-row a[data-mapapp="baidu"] .nav-ico{background:#2d6cdf}
+.nav-row a[data-mapapp="qq"] .nav-ico{background:#12b7f5}
+.nav-row a[data-mapapp="apple"] .nav-ico{background:#344054}
+.src-note{margin-top:14px;padding:9px 11px;border-radius:9px;background:#fafbfc;border:1px solid #f0f2f5;font-size:10.5px;color:#98a2b3;line-height:1.6}
+.review-sum{display:flex;align-items:center;gap:10px;background:#f7f9fa;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.review-sum .score{font-size:26px;font-weight:800;color:#101828;line-height:1}
+.review-sum .score small{font-size:10px;color:#98a2b3;font-weight:400}
+.review-sum .stars{font-size:13px}
+.review-item{padding:10px 0;border-bottom:1px dashed #eef1f4}
+.review-item:last-child{border-bottom:0}
+.review-top{display:flex;align-items:center;gap:7px;font-size:11.5px}
+.avatar{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#a8ddd3,#0e8f7e);color:#fff;font-size:10px;display:grid;place-items:center;font-weight:700;flex:none}
+.review-user{font-weight:650;color:#344054}
+.review-date{margin-left:auto;font-size:10px;color:#98a2b3}
+.review-text{margin-top:5px;font-size:12px;color:#475467;line-height:1.6}
+.review-rate{color:var(--gold);font-size:11px;letter-spacing:1px}
+.review-empty{padding:14px;text-align:center;color:#98a2b3;font-size:12px;background:#fafbfc;border-radius:10px}
+.write-review{margin-top:12px;background:#f7f9fa;border:1px solid #eef1f4;border-radius:12px;padding:11px}
+.star-input{display:flex;gap:6px;align-items:center;font-size:24px;color:#dfe3e8;line-height:1}
+.star-input button{font-size:24px;line-height:1;color:#dfe3e8;padding:0}
+.star-input button.on{color:var(--gold)}
+.star-input span{font-size:11px;color:#98a2b3;margin-left:4px}
+.write-review textarea{width:100%;height:62px;margin-top:8px;border:1px solid #e8ecf1;border-radius:9px;padding:8px;resize:none;font-size:12px;background:#fff}
+.write-review textarea:focus{border-color:#a8ddd3}
+.review-submit{margin-top:8px;width:100%;padding:9px;border-radius:9px;background:var(--brand);color:#fff;font-size:12.5px;font-weight:650}
+.review-submit:active{background:var(--brand-d)}
+
+/* ---------- forms ---------- */
+.field{margin-bottom:12px}
+.field label{display:block;font-size:11.5px;color:#667085;margin-bottom:5px;font-weight:600}
+.field label em{font-style:normal;color:#d64545;margin-left:2px}
+.field input,.field textarea,.field select{width:100%;border:1px solid #e4e9ef;background:#fbfcfd;border-radius:10px;padding:10px 11px;font-size:13px;transition:.15s}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:#8fd6ca;background:#fff;box-shadow:0 0 0 3px rgba(14,143,126,.09)}
+.field textarea{height:66px;resize:vertical}
+.field-row{display:flex;gap:10px}
+.field-row .field{flex:1;min-width:0}
+.hint{font-size:10.5px;color:#98a2b3;margin-top:5px;line-height:1.5}
+.form-sec{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;margin:16px 0 9px;padding-top:2px;color:#101828}
+.form-sec::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--brand)}
+.type-tabs{display:flex;gap:6px;margin-bottom:12px}
+.type-tabs button{flex:1;padding:9px;border-radius:9px;background:#f4f6f8;font-size:12px;font-weight:600;color:#5b6472;border:1px solid transparent}
+.type-tabs button.active{background:var(--brand-l);border-color:#9bdbd0;color:var(--brand-d)}
+.opt-chips{display:flex;gap:6px;flex-wrap:wrap}
+.opt-chips label{display:flex;align-items:center;gap:4px;font-size:11.5px;background:#f4f6f8;padding:6px 9px;border-radius:8px;color:#475467;cursor:pointer;border:1px solid transparent}
+.opt-chips input{width:0;height:0;opacity:0;position:absolute}
+.opt-chips label:has(input:checked){background:var(--brand-l);border-color:#9bdbd0;color:var(--brand-d);font-weight:650}
+.code-row{display:flex;gap:8px}
+.code-row input{flex:1}
+.code-btn{flex:none;width:104px;border-radius:10px;background:#eef7f5;color:var(--brand-d);font-size:12px;font-weight:650;border:1px solid #cceedd}
+.code-btn:disabled{color:#98a2b3;background:#f4f6f8;border-color:#e8ecf1}
+.submit-btn{width:100%;margin-top:8px;padding:12px;border-radius:12px;background:var(--brand);color:#fff;font-size:14px;font-weight:750;box-shadow:0 6px 16px rgba(14,143,126,.28)}
+.submit-btn:active{background:var(--brand-d)}
+.submit-btn.orange{background:#e8833a;box-shadow:0 6px 16px rgba(232,131,58,.25)}
+.agree{display:flex;gap:6px;align-items:flex-start;font-size:10.5px;color:#667085;margin-top:10px;line-height:1.5}
+.agree input{margin-top:2px;accent-color:var(--brand)}
+.form-tip{background:#fff8ea;border:1px solid #ffe6b0;border-radius:10px;padding:9px 11px;font-size:10.5px;color:#8a6216;line-height:1.6;margin-bottom:14px}
+
+/* ---------- near / about ---------- */
+.near-search{position:relative}
+.near-search input{width:100%;border:1px solid #e4e9ef;background:#fbfcfd;border-radius:11px;padding:11px 12px;font-size:13px}
+.suggest{position:absolute;left:0;right:0;top:46px;background:#fff;border:1px solid #e8ecf1;border-radius:11px;box-shadow:0 12px 30px rgba(16,24,40,.14);z-index:10;overflow:hidden;display:none}
+.suggest.show{display:block}
+.suggest button{display:block;width:100%;text-align:left;padding:9px 12px;font-size:12px;border-bottom:1px solid #f4f6f8}
+.suggest button:last-child{border-bottom:0}
+.suggest button b{font-weight:650;color:#101828}
+.suggest button span{color:#98a2b3;font-size:10.5px;margin-left:6px}
+.suggest .none{padding:10px 12px;font-size:11px;color:#98a2b3}
+.landmark-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.landmark{border:1px solid #e8ecf1;border-radius:9px;padding:8px 6px;font-size:11.5px;text-align:center;color:#475467;background:#fbfcfd}
+.landmark:active{background:#f4f6f8}
+.landmark.sel{border-color:#8fd6ca;background:var(--brand-l);color:var(--brand-d);font-weight:650}
+.geo-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;padding:9px;border-radius:10px;border:1px dashed #b8dcd5;color:var(--brand-d);font-size:12px;font-weight:650;background:#f7fdfb}
+.radius-row{display:flex;gap:6px;margin-top:14px}
+.radius-row button{flex:1;padding:9px 0;border-radius:9px;background:#f4f6f8;color:#5b6472;font-size:12px;border:1px solid transparent}
+.radius-row button.active{background:var(--brand-l);border-color:#9bdbd0;color:var(--brand-d);font-weight:700}
+.about-hero{background:linear-gradient(135deg,#0e8f7e,#0a5c51);border-radius:14px;padding:16px;color:#fff}
+.about-hero h3{margin:0;font-size:16px;font-weight:800}
+.about-hero p{margin:6px 0 0;font-size:11.5px;color:rgba(255,255,255,.75);line-height:1.6}
+.about-stat{display:flex;gap:8px;margin-top:12px;text-align:center}
+.about-stat div{flex:1;background:rgba(255,255,255,.13);border-radius:9px;padding:7px 4px}
+.about-stat b{font-size:16px;display:block}
+.about-stat span{font-size:9.5px;color:rgba(255,255,255,.7)}
+.about-list{margin-top:14px;font-size:11.5px;color:#475467;line-height:1.75}
+.about-list a{color:var(--brand-d);border-bottom:1px solid #cceedd}
+.about-list h4{margin:14px 0 6px;font-size:12px;color:#101828}
+.contrib{padding:9px 11px;border:1px solid #eef1f4;border-radius:9px;margin-bottom:7px;font-size:11px;color:#475467;display:flex;gap:8px;align-items:center}
+.contrib b{font-weight:650;color:#101828;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contrib span{flex:none;font-size:9.5px;padding:2px 6px;border-radius:4px;background:#fff5e5;color:#a16207}
+.contrib span.ok{background:#e9f8f1;color:#0b7a50}
+.clear-data{margin-top:10px;font-size:10.5px;color:#98a2b3;text-decoration:underline;background:none;padding:0}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:44px;transform:translate(-50%,14px);background:rgba(16,24,40,.9);color:#fff;padding:10px 16px;border-radius:10px;font-size:12px;z-index:99;opacity:0;pointer-events:none;transition:.25s;max-width:86%;text-align:center;backdrop-filter:blur(6px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- leaflet tweaks ---------- */
+.leaflet-container{font-family:inherit;background:#e9eef0}
+.leaflet-popup-content-wrapper{border-radius:13px;box-shadow:0 10px 30px rgba(16,24,40,.2);padding:0}
+.leaflet-popup-content{margin:11px 12px;line-height:1.45;width:190px!important}
+.leaflet-popup-tip{box-shadow:none}
+.leaflet-control-attribution{font-size:9px!important;background:rgba(255,255,255,.8)!important}
+.pop-name{font-size:13px;font-weight:750;line-height:1.35}
+.pop-price{margin-top:3px;font-size:11.5px;color:var(--brand-d);font-weight:650}
+.pop-meta{margin-top:3px;font-size:10px;color:#98a2b3}
+.pop-nav{display:flex;gap:5px;margin-top:7px}
+.pop-nav a{flex:1;text-align:center;padding:4px 0;border-radius:6px;background:#f2f5f7;font-size:10px;color:#475467;text-decoration:none;font-weight:600}
+.pop-nav a:active{background:#e4efec;color:#0e8f7e}
+.pop-btn{margin-top:8px;width:100%;padding:7px;border-radius:8px;background:var(--brand);color:#fff;font-size:11.5px;font-weight:650}
+.pin{width:29px;height:29px;border-radius:50% 50% 50% 7px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 3px 8px rgba(16,24,40,.28);background:#0e8f7e}
+.pin span{transform:rotate(45deg);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:-.3px}
+.pin.free{background:#12a150}
+.pin.points{background:#e8833a}
+.pin.charging{background:#7a5af8}
+.pin.pr{background:#2f80ed}
+.pin.paid{background:#0e8f7e}
+.pin.sel{transform:rotate(-45deg) scale(1.18);z-index:999!important;box-shadow:0 4px 14px rgba(16,24,40,.35)}
+.center-pin{width:16px;height:16px;border-radius:50%;background:#e05252;border:3px solid #fff;box-shadow:0 0 0 6px rgba(224,82,82,.18)}
+
+@media (max-width:360px){
+  .hero-stats{gap:13px}
+  .hero-stats b{font-size:16px}
+  .search-card{margin-left:8px;margin-right:8px}
+}
+@media (min-width:700px){
+  .hero{padding-left:24px;padding-right:24px}
+  .search-card{margin-left:24px;margin-right:24px}
+  .tabs{padding-left:24px;padding-right:24px}
+  .list-wrap{padding-left:24px;padding-right:24px}
+  .map-wrap{margin-left:24px;margin-right:24px}
+  .hero-title h1{font-size:22px}
+}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16 16"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+  <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 9h16v11H4z"/><path d="M3 9l1.6-4.4A1.6 1.6 0 0 1 6.1 3.6h11.8a1.6 1.6 0 0 1 1.5 1L21 9"/><path d="M9 20v-6h6v6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5Z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 6.1 6.5.8-4.8 4.6 1.2 6.5L12 17.7 6.3 21l1.2-6.5L2.7 9.9l6.5-.8L12 3Z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16l1.4-5.6A2 2 0 0 1 8.3 9h7.4a2 2 0 0 1 1.9 1.4L19 16"/><path d="M4 16h16v3H4z"/><circle cx="7.5" cy="19.5" r="1.4"/><circle cx="16.5" cy="19.5" r="1.4"/></symbol>
+</svg>
+
+<div class="shell">
+  <header class="hero">
+    <div class="hero-dot"></div>
+    <div class="hero-top">
+      <div class="logo"><span>P</span></div>
+      <div class="hero-title">
+        <h1>上海停车情报站</h1>
+        <p>免费时长 · 积分抵扣 · 充电免停 · 活动日历</p>
+      </div>
+      <button class="hero-btn" id="btnMerchant"><svg class="ico" style="width:14px;height:14px"><use href="#i-shop"/></svg>商户入驻</button>
+      <button class="hero-btn" id="btnAbout" aria-label="说明"><svg class="ico" style="width:14px;height:14px"><use href="#i-info"/></svg></button>
+    </div>
+    <div class="hero-stats">
+      <div><b id="statLots">--</b><i>个停车场</i></div>
+      <div><b id="statDistricts">--</b><i>个行政区</i></div>
+      <div><b id="statFree">--</b><i>个含免费权益</i></div>
+    </div>
+  </header>
+
+  <div class="search-card">
+    <div class="search-row">
+      <div class="search-box">
+        <svg class="ico"><use href="#i-search"/></svg>
+        <input id="keyword" type="search" placeholder="搜商场、路段、关键词（如 积分 / 免费）" autocomplete="off">
+        <button class="clear-btn" id="clearKw" aria-label="清空">✕</button>
+      </div>
+      <button class="near-btn" id="btnNear"><svg class="ico" style="width:15px;height:15px"><use href="#i-target"/></svg>附近</button>
+    </div>
+    <div class="chips" id="districtChips"></div>
+    <div class="filter-row">
+      <span class="filter-label">权益</span>
+      <div class="chips" id="flagChips" style="padding:0;flex:1"></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-view="split"><svg class="ico" style="width:14px;height:14px"><use href="#i-pin"/></svg>双显</button>
+    <button class="tab" data-view="map"><svg class="ico" style="width:14px;height:14px"><use href="#i-pin"/></svg>地图</button>
+    <button class="tab" data-view="list"><svg class="ico" style="width:14px;height:14px"><use href="#i-car"/></svg>列表</button>
+    <div class="summary" id="summary"></div>
+  </div>
+
+  <div class="near-banner" id="nearBanner">
+    <svg class="ico" style="width:13px;height:13px"><use href="#i-target"/></svg>
+    <span id="nearText"></span>
+    <button id="clearNear">清除附近筛选</button>
+  </div>
+
+  <div class="content mode-split" id="content">
+    <section class="view" id="viewMap">
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-note" id="mapNote">正在加载地图…</div>
+        <div class="map-controls">
+          <button class="mbtn" id="zoomIn" aria-label="放大">+</button>
+          <button class="mbtn" id="zoomOut" aria-label="缩小">−</button>
+          <button class="mbtn locate" id="btnLocate" aria-label="定位"><svg class="ico" style="width:17px;height:17px"><use href="#i-target"/></svg></button>
+        </div>
+        <div class="legend">
+          <span class="lg"><i style="background:#12a150"></i>免费/减免</span>
+          <span class="lg"><i style="background:#e8833a"></i>积分抵扣</span>
+          <span class="lg"><i style="background:#7a5af8"></i>充电优惠</span>
+          <span class="lg"><i style="background:#2f80ed"></i>P+R</span>
+          <span class="lg"><i style="background:#0e8f7e"></i>收费</span>
+        </div>
+        <div class="map-fallback" id="mapFallback">
+          <svg class="ico" style="width:38px;height:38px;color:#98a2b3"><use href="#i-pin"/></svg>
+          <h3>地图组件未加载</h3>
+          <p>可能是网络受限导致。列表、筛选、评分、评论与商户登记仍可正常使用。</p>
+          <button id="gotoList">切换到列表模式</button>
+        </div>
+      </div>
+    </section>
+    <section class="view" id="viewList">
+      <div class="list-wrap" id="listWrap"></div>
+    </section>
+  </div>
+</div>
+
+<!-- 详情 -->
+<div class="sheet-wrap" id="sheetDetail">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="detailHead">停车场详情</h2><button class="sheet-close" data-close><svg class="ico" style="width:15px;height:15px"><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- 附近搜索 -->
+<div class="sheet-wrap" id="sheetNear">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="sheet-head"><h2>按指定地点附近搜索</h2><button class="sheet-close" data-close><svg class="ico" style="width:15px;height:15px"><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body">
+      <div class="near-search">
+        <input id="nearInput" type="text" placeholder="输入地标 / 商场 / 路段，如 静安寺、国金中心" autocomplete="off">
+        <div class="suggest" id="nearSuggest"></div>
+      </div>
+      <button class="geo-btn" id="btnGeo"><svg class="ico" style="width:15px;height:15px"><use href="#i-target"/></svg>使用我的当前位置</button>
+      <div class="form-sec" style="margin-top:18px">热门地标</div>
+      <div class="landmark-grid" id="landmarkGrid"></div>
+      <div class="form-sec" style="margin-top:18px">搜索半径</div>
+      <div class="radius-row" id="radiusRow">
+        <button data-r="500">500m</button>
+        <button data-r="1000">1km</button>
+        <button data-r="3000" class="active">3km</button>
+        <button data-r="5000">5km</button>
+        <button data-r="10000">10km</button>
+      </div>
+      <div class="hint" id="nearHint">未选择中心点，选择后将按直线距离筛选并排序。</div>
+      <button class="submit-btn" id="applyNear" style="margin-top:16px">开始附近搜索</button>
+    </div>
+  </div>
+</div>
+
+<!-- 纠错 -->
+<div class="sheet-wrap" id="sheetCorrect">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="sheet-head"><h2>纠错 / 补充情报</h2><button class="sheet-close" data-close><svg class="ico" style="width:15px;height:15px"><use href="#i-close"/></svg></button></div>
+    <div class="sheet-body">
+      <div id="correctTarget" class="form-tip"></div>
+      <div class="field"><label>问题类型</label><div class="opt-chips" id="correctTypes">
+        <label><input type="radio" name="ctype" value="价格变动" checked>价格变动</label>
+        <label><input type="radio" name="ctype" value="优惠已过期">优惠已过期</label>
+        <label><input type="radio" name="ctype" value="地址有误">地址有误</label>
+        <label><input type="radio" name="ctype" value="已停业/改造">已停业/改造</label>
+        <label><input type="radio" name="ctype" value="其他">其他</label>
+      </div></div>
+      <div class="field"><label>具体说明<em>*</em></label><textarea id="correctText" maxlength="200" placeholder="例如：现在改为 10 元/小时，会员 300 积分抵 1 小时；请附上现场公示或小程序截图描述。"></textarea></div>
+      <div class="field"><label>联系方式（选填）</label><input id="correctPhone" type="tel" maxlength="11" placeholder="手机号，便于核实后通知你"></div>
+      <div class="agree"><input type="checkbox" id="correctAgree" checked><span>我确认该信息来自现场公示 / 官方渠道，并同意用于公开情报共建。</span></div>
+      <button class="submit-btn orange" id="submitCorrect" style="margin-top:14px">提交纠错</button>
+      <div class="hint">纠错会先保存在本机并标记为「待审核」，不会直接修改公开数据。</div>
+    </div>
+  </div>
+</div>
+
+<!-- 商户入驻 -->
+<div class="sheet-wrap" id="sheetMerchant">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="sheet-head"><h2>认证商户自助登记</h2><button class="sheet-close" data-close><svg class="ico" style="width:15px;height:15px"><use href="#i-close"/></svg></div>
+    <div class="sheet-body" id="merchantBody">
+      <div class="form-tip">认证商户可自主登记停车场收费、免费时长、积分兑换、充电减免与活动。提交并通过验证后，门店将获得「认证商户」标识，并可随时纠错更新。</div>
+      <div class="type-tabs" id="merType">
+        <button class="active" data-mt="new">新增门店</button>
+        <button data-mt="claim">认领已有门店</button>
+      </div>
+      <div class="field" id="claimField" style="display:none"><label>选择要认领的门店<em>*</em></label><select id="claimSelect"></select><div class="hint">认领后该门店将显示「认证商户」，你可补充/修正信息。</div></div>
+      <div id="newFields">
+        <div class="field"><label>门店 / 停车场名称<em>*</em></label><input id="mName" maxlength="30" placeholder="如：XX 购物中心停车场"></div>
+        <div class="field-row">
+          <div class="field"><label>所在区<em>*</em></label><select id="mDistrict"></select></div>
+          <div class="field"><label>商圈 / 路段</label><input id="mArea" maxlength="14" placeholder="如：五角场"></div>
+        </div>
+        <div class="field"><label>详细地址<em>*</em></label><input id="mAddress" maxlength="50" placeholder="道路 + 门牌号"></div>
+        <div class="field-row">
+          <div class="field"><label>收费标准</label><input id="mPrice" maxlength="26" placeholder="如：8元/小时"></div>
+          <div class="field"><label>每日封顶</label><input id="mCap" maxlength="26" placeholder="如：64元"></div>
+        </div>
+      </div>
+      <div class="form-sec">提供的权益（可多选）</div>
+      <div class="opt-chips" id="merFlags">
+        <label><input type="checkbox" value="free">免费时长</label>
+        <label><input type="checkbox" value="points">积分抵扣</label>
+        <label><input type="checkbox" value="charging">充电减免</label>
+        <label><input type="checkbox" value="night">夜间免费</label>
+        <label><input type="checkbox" value="holiday">节假日/工作日活</label>
+      </div>
+      <div class="field" style="margin-top:12px"><label>免费 / 减免政策</label><textarea id="mFree" maxlength="120" placeholder="如：当日消费满 100 元免停 2 小时；19:00 后免费 5 小时"></textarea></div>
+      <div class="field"><label>积分兑换规则</label><textarea id="mPoints" maxlength="120" placeholder="如：300 积分兑 1 小时，每日上限 2 小时，需绑定车牌"></textarea></div>
+      <div class="field"><label>充电优惠</label><textarea id="mCharge" maxlength="120" placeholder="如：快充满 20 分钟并绑定车牌，免停 2 小时"></textarea></div>
+      <div class="field"><label>近期活动</label><textarea id="mPromo" maxlength="120" placeholder="如：周三会员日免 3 小时；周末消费满 128 元免 4 小时"></textarea></div>
+      <div class="form-sec">主体与验证</div>
+      <div class="field-row">
+        <div class="field"><label>联系人<em>*</em></label><input id="mContact" maxlength="20" placeholder="姓名 / 职务"></div>
+        <div class="field"><label>手机号<em>*</em></label><input id="mPhone" type="tel" maxlength="11" placeholder="11 位手机号"></div>
+      </div>
+      <div class="field"><label>营业执照 / 统一社会信用代码<em>*</em></label><input id="mLicense" maxlength="18" placeholder="用于商户主体核验"></div>
+      <div class="field"><label>短信验证码<em>*</em></label>
+        <div class="code-row"><input id="mCode" type="tel" maxlength="6" placeholder="6 位验证码"><button class="code-btn" id="sendCode">获取验证码</button></div>
+        <div class="hint">演示环境：点击获取后验证码固定为 <b>246810</b>，不发送真实短信。</div>
+      </div>
+      <div class="agree"><input type="checkbox" id="mAgree"><span>我承诺所填信息真实、与现场公示一致，并授权平台展示；如有变更将及时更新。</span></div>
+      <button class="submit-btn" id="submitMerchant" style="margin-top:14px">提交认证登记</button>
+    </div>
+  </div>
+</div>
+
+<!-- 关于 / 数据来源 -->
+<div class="sheet-wrap" id="sheetAbout">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <div class="sheet-head"><h2>关于情报站</h2><button class="sheet-close" data-close><svg class="ico" style="width:15px;height:15px"><use href="#i-close"/></svg></div>
+    <div class="sheet-body" id="aboutBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" onerror="this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'"></script>
+<script src="app.js"></script>
+</body>
+</html>
